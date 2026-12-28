@@ -82,27 +82,41 @@ async function send(text) {
   add(message, "me");
   const box = add("…");
   try {
-    const res = await fetch(URL_, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + KEY, apikey: KEY },
-      body: JSON.stringify({ message, history, audio: true })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || data.message || res.status);
+    const data = await call({ message, history });
     box.textContent = data.reply;
     history.push({ role: "user", text: message }, { role: "model", text: data.reply });
-    if (data.audio) {
-      const a = document.createElement("audio");
-      a.controls = true;
-      a.src = "data:" + data.audio.mimeType + ";base64," + data.audio.data;
-      box.append(a);
-      a.play().catch(() => {});
-    } else if (data.audioError) box.append("\n(Voice unavailable: " + data.audioError + ")");
     box.scrollIntoView({ block: "nearest" });
+    speak(data.reply, box);
   } catch (e) {
     box.textContent = "Couldn't get an answer: " + e.message;
   }
   $("send").disabled = false;
+}
+
+async function call(body) {
+  const res = await fetch(URL_, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + KEY, apikey: KEY },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || data.error || data.message || res.status);
+  return data;
+}
+
+async function speak(text, box) {
+  try {
+    const data = await call({ tts: text });
+    const part = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+    if (!part) throw new Error("no audio returned");
+    const a = document.createElement("audio");
+    a.controls = true;
+    a.src = "data:" + (part.inlineData.mimeType || "audio/wav") + ";base64," + part.inlineData.data;
+    box.append(a);
+    a.play().catch(() => {});
+  } catch (e) {
+    box.append("\n(Voice unavailable: " + e.message + ")");
+  }
 }
 $("send").onclick = () => send();
 $("q").onkeydown = e => { if (e.key === "Enter") send(); };
