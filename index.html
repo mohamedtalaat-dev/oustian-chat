@@ -123,7 +123,7 @@ function stop(msg) {
   s.ws?.close();
   s.stream?.getTracks().forEach(t => t.stop());
   s.input.close(); s.output.close();
-  $("mic").textContent = "🎤 Talk"; $("mic").classList.remove("on");
+  $("mic").textContent = " Talk"; $("mic").classList.remove("on");
   status(msg || "Conversation ended.");
 }
 
