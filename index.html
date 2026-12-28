@@ -35,14 +35,10 @@ button{cursor:pointer;border:0}
 #send{background:var(--green);color:#fff;border:1px solid var(--gold);font-weight:600}
 button:disabled{opacity:.5}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.tabs{display:flex;gap:8px;padding-top:12px}
-.tabs button{flex:1;background:var(--card);color:var(--text);border:1px solid var(--line);font-weight:600}
-.tabs button[aria-selected="true"]{background:var(--green);color:#fff;border-color:var(--gold)}
-[hidden]{display:none!important}
-#talk{text-align:center}
-#mic{background:var(--green);color:#fff;border:3px solid var(--gold);border-radius:50%;width:140px;height:140px;font-weight:800;margin:16px 0}
-#mic.on{background:#9B2C2C}
-#captions .m{text-align:start}
+#mic{background:var(--gold);color:#07332E;font-weight:800;white-space:nowrap}
+#mic.on{background:#9B2C2C;color:#fff}
+#status{margin:0 auto 6px;font-size:.85rem}
+#status:empty{display:none}
 footer{background:var(--green);color:#fff;text-align:center;padding:12px;font-size:.9rem}
 </style>
 </head>
@@ -54,7 +50,7 @@ footer{background:var(--green);color:#fff;text-align:center;padding:12px;font-si
 </div></header>
 <section class="hero"><div class="wrap">
   <h1>Ask Oustian about your future at OUST</h1>
-  <p>Write to get a written answer, or talk and Oustian talks back. Arabic or English.</p>
+  <p>Write to get a written answer, or press Talk and Oustian talks back. Arabic or English.</p>
   <div class="chips">
     <button data-q="Tell me about the Faculty of Pharmacy">Pharmacy</button>
     <button data-q="Tell me about the Faculty of Engineering and Technology">Engineering and Technology</button>
@@ -62,21 +58,13 @@ footer{background:var(--green);color:#fff;text-align:center;padding:12px;font-si
     <button data-q="Tell me about the Faculty of Business and Entrepreneurship">Business and Entrepreneurship</button>
   </div>
 </div></section>
-<nav class="wrap tabs" role="tablist">
-  <button role="tab" id="tabWrite" aria-selected="true">Write</button>
-  <button role="tab" id="tabTalk" aria-selected="false">Talk</button>
-</nav>
-<main class="wrap" id="talk" hidden>
-  <button id="mic">Start talking</button>
-  <p id="status" role="status">Press the button and allow the microphone.</p>
-  <div id="captions"></div>
-</main>
 <main class="wrap" id="log" aria-live="polite">
   <div class="m" dir="rtl" lang="ar">أهلاً! أنا أوستيان. تحب تعرف إيه عن الجامعة؟</div>
 </main>
-<div class="bar" id="composer"><div class="wrap">
+<div class="bar"><p class="wrap" id="status" role="status"></p><div class="wrap">
   <input id="q" dir="auto" maxlength="1000" aria-label="Your question" placeholder="اسأل أوستيان / Ask Oustian">
   <button id="send">Send</button>
+  <button id="mic" aria-label="Start a voice conversation">🎤 Talk</button>
 </div></div>
 <footer>Student-built assistant. Confirm details at <a href="https://oust.edu.eg">oust.edu.eg</a> or call <a href="tel:16308">16308</a>.</footer>
 <script>
@@ -122,18 +110,7 @@ async function call(body) {
 
 $("send").onclick = () => send();
 $("q").onkeydown = e => { if (e.key === "Enter") send(); };
-document.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { tab(false); send(b.dataset.q); });
-
-// Tabs
-function tab(talk) {
-  if (!talk) stop();
-  $("talk").hidden = !talk;
-  $("log").hidden = $("composer").hidden = talk;
-  $("tabTalk").setAttribute("aria-selected", talk);
-  $("tabWrite").setAttribute("aria-selected", !talk);
-}
-$("tabTalk").onclick = () => tab(true);
-$("tabWrite").onclick = () => tab(false);
+document.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { stop(); send(b.dataset.q); });
 
 // Live voice conversation
 const WS = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=";
@@ -146,13 +123,13 @@ function stop(msg) {
   s.ws?.close();
   s.stream?.getTracks().forEach(t => t.stop());
   s.input.close(); s.output.close();
-  $("mic").textContent = "Start talking"; $("mic").classList.remove("on");
+  $("mic").textContent = "🎤 Talk"; $("mic").classList.remove("on");
   status(msg || "Conversation ended.");
 }
 
 async function start() {
   const s = live = { input: new AudioContext({ sampleRate: 16000 }), output: new AudioContext(), next: 0, playing: new Set(), lines: {} };
-  $("mic").textContent = "Stop"; $("mic").classList.add("on");
+  $("mic").textContent = "■ Stop"; $("mic").classList.add("on");
   status("Connecting…");
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
@@ -214,7 +191,7 @@ function caption(s, who, text) {
   if (!d) {
     d = s.lines[who] = document.createElement("div");
     d.className = "m" + (who === "me" ? " me" : ""); d.dir = "auto";
-    $("captions").append(d);
+    $("log").append(d);
   }
   d.textContent += text;
   d.scrollIntoView({ block: "nearest" });
